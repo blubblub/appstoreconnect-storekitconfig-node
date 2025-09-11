@@ -5,7 +5,9 @@ A Node.js command-line tool for interacting with the App Store Connect API to li
 ## Features
 
 - 📱 List all apps in your App Store Connect account
-- 💎 List in-app purchases for specific apps
+- 💎 List in-app purchases and subscriptions for specific apps
+- 💰 Display en-US prices for all in-app purchases and subscriptions
+- 📁 Organize subscriptions by subscription groups
 - 🔐 Secure authentication using JWT tokens
 - ⚙️ Flexible configuration via CLI arguments or environment variables
 
@@ -83,7 +85,7 @@ Using CLI arguments:
 appstore list-apps --api-key /path/to/AuthKey_XXXXXXXXXX.p8 --issuer-id your-issuer-id
 ```
 
-### List In-App Purchases
+### List In-App Purchases and Subscriptions
 
 Using environment variables:
 ```bash
@@ -94,6 +96,11 @@ Using CLI arguments:
 ```bash
 appstore list-inapp-purchases --app-id YOUR_APP_ID --api-key /path/to/key.p8 --issuer-id your-issuer-id
 ```
+
+This command will:
+- Fetch all in-app purchases (consumables, non-consumables) with their US prices
+- Fetch all subscription groups and their subscriptions with US prices
+- Display items organized by type (in-app purchases first, then subscriptions grouped by subscription group)
 
 ### Get Help
 
@@ -120,19 +127,54 @@ appstore list-inapp-purchases --help
    Platform: IOS
 ```
 
-### List In-App Purchases
+### List In-App Purchases and Subscriptions
 ```
-💎 Premium Subscription
-   ID: 123456789
-   Product ID: com.example.premium_monthly
-   Type: RECURRING_SUBSCRIPTION
-   State: READY_TO_SUBMIT
+================================================================================
+IN-APP PURCHASES AND SUBSCRIPTIONS
+================================================================================
+
+Found 2 in-app purchase(s) and 3 subscription(s)
+
+📦 IN-APP PURCHASES
+--------------------------------------------------------------------------------
 
 💎 Remove Ads
-   ID: 987654321
    Product ID: com.example.remove_ads
    Type: NON_CONSUMABLE
    State: APPROVED
+   Price (US): $4.99
+
+💎 100 Coins Pack
+   Product ID: com.example.coins_100
+   Type: CONSUMABLE
+   State: APPROVED
+   Price (US): $0.99
+
+
+🔄 SUBSCRIPTIONS
+--------------------------------------------------------------------------------
+
+📁 Subscription Group: Premium Access
+
+   🔄 Premium Monthly
+      Product ID: com.example.premium_monthly
+      Period: ONE_MONTH
+      State: APPROVED
+      Price (US): $9.99
+
+   🔄 Premium Annual
+      Product ID: com.example.premium_annual
+      Period: ONE_YEAR
+      State: APPROVED
+      Price (US): $79.99
+
+   🔄 Premium Weekly Trial
+      Product ID: com.example.premium_weekly_trial
+      Period: ONE_WEEK
+      State: READY_TO_SUBMIT
+      Price (US): $1.99
+
+================================================================================
 ```
 
 ## Finding Your App ID

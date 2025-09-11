@@ -59,14 +59,29 @@ function formatApp(app) {
 }
 
 // Helper function to format in-app purchase display
-function formatInAppPurchase(purchase) {
+function formatInAppPurchase(purchase, price) {
   const attributes = purchase.attributes || {};
   return {
     id: purchase.id,
     productId: attributes.productId || 'N/A',
     name: attributes.name || 'N/A',
     inAppPurchaseType: attributes.inAppPurchaseType || 'N/A',
-    state: attributes.state || 'N/A'
+    state: attributes.state || 'N/A',
+    price: price ? `$${price}` : 'N/A'
+  };
+}
+
+// Helper function to format subscription display
+function formatSubscription(subscription, groupName, price) {
+  const attributes = subscription.attributes || {};
+  return {
+    id: subscription.id,
+    productId: attributes.productId || 'N/A',
+    name: attributes.name || 'N/A',
+    subscriptionPeriod: attributes.subscriptionPeriod || 'N/A',
+    state: attributes.state || 'N/A',
+    groupName: groupName || 'N/A',
+    price: price ? `$${price}` : 'N/A'
   };
 }
 
@@ -119,7 +134,7 @@ program
 // list-inapp-purchases command
 program
   .command('list-inapp-purchases')
-  .description('List in-app purchases for a specific app')
+  .description('List in-app purchases and subscriptions for a specific app with en-US prices')
   .option('--app-id <id>', 'The App Store Connect app ID')
   .option('--api-key <path>', 'Path to the .p8 API key file')
   .option('--issuer-id <id>', 'Your App Store Connect Issuer ID')
@@ -142,25 +157,109 @@ program
       console.log('Authenticating with App Store Connect...');
       const client = new AppStoreConnectClient(generateToken, credentials);
       
-      console.log(`Fetching in-app purchases for app ${options.appId}...\n`);
+      // Fetch in-app purchases
+      console.log(`Fetching in-app purchases for app ${options.appId}...`);
       const purchases = await client.listInAppPurchases(options.appId);
       
-      if (purchases.length === 0) {
-        console.log('No in-app purchases found for this app.');
+      // Fetch subscription groups
+      console.log(`Fetching subscription groups for app ${options.appId}...`);
+      const subscriptionGroups = await client.listSubscriptionGroups(options.appId);
+      
+      // Fetch subscriptions for each group
+      const allSubscriptions = [];
+      for (const group of subscriptionGroups) {
+        const groupName = group.attributes?.referenceName || 'Unknown Group';
+        console.log(`Fetching subscriptions for group: ${groupName}...`);
+        
+        const subscriptions = await client.listSubscriptionsForGroup(group.id);
+        for (const subscription of subscriptions) {
+          allSubscriptions.push({ subscription, groupName });
+        }
+      }
+      
+      // Fetch prices for in-app purchases
+      console.log('\nFetching prices for in-app purchases...');
+      const purchasesWithPrices = [];
+      for (const purchase of purchases) {
+        let price = null;
+        try {
+          price = await client.getInAppPurchasePrice(purchase.id);
+        } catch (error) {
+          console.debug(`Could not fetch price for ${purchase.attributes?.name}: ${error.message}`);
+        }
+        purchasesWithPrices.push({ purchase, price });
+      }
+      
+      // Fetch prices for subscriptions
+      console.log('Fetching prices for subscriptions...');
+      const subscriptionsWithPrices = [];
+      for (const { subscription, groupName } of allSubscriptions) {
+        let price = null;
+        try {
+          price = await client.getSubscriptionPrice(subscription.id);
+        } catch (error) {
+          console.debug(`Could not fetch price for ${subscription.attributes?.name}: ${error.message}`);
+        }
+        subscriptionsWithPrices.push({ subscription, groupName, price });
+      }
+      
+      // Display results
+      console.log('\n' + '='.repeat(80));
+      console.log('IN-APP PURCHASES AND SUBSCRIPTIONS');
+      console.log('='.repeat(80) + '\n');
+      
+      const totalCount = purchasesWithPrices.length + subscriptionsWithPrices.length;
+      if (totalCount === 0) {
+        console.log('No in-app purchases or subscriptions found for this app.');
         return;
       }
 
-      console.log(`Found ${purchases.length} in-app purchase(s):\n`);
+      console.log(`Found ${purchasesWithPrices.length} in-app purchase(s) and ${subscriptionsWithPrices.length} subscription(s)\n`);
       
-      for (const purchase of purchases) {
-        const formatted = formatInAppPurchase(purchase);
-        console.log(`💎 ${formatted.name}`);
-        console.log(`   ID: ${formatted.id}`);
-        console.log(`   Product ID: ${formatted.productId}`);
-        console.log(`   Type: ${formatted.inAppPurchaseType}`);
-        console.log(`   State: ${formatted.state}`);
-        console.log('');
+      // Display in-app purchases
+      if (purchasesWithPrices.length > 0) {
+        console.log('📦 IN-APP PURCHASES');
+        console.log('-'.repeat(80));
+        
+        for (const { purchase, price } of purchasesWithPrices) {
+          const formatted = formatInAppPurchase(purchase, price);
+          console.log(`\n💎 ${formatted.name}`);
+          console.log(`   Product ID: ${formatted.productId}`);
+          console.log(`   Type: ${formatted.inAppPurchaseType}`);
+          console.log(`   State: ${formatted.state}`);
+          console.log(`   Price (US): ${formatted.price}`);
+        }
       }
+      
+      // Display subscriptions
+      if (subscriptionsWithPrices.length > 0) {
+        console.log('\n\n🔄 SUBSCRIPTIONS');
+        console.log('-'.repeat(80));
+        
+        // Group subscriptions by subscription group
+        const groupedSubscriptions = {};
+        for (const { subscription, groupName, price } of subscriptionsWithPrices) {
+          if (!groupedSubscriptions[groupName]) {
+            groupedSubscriptions[groupName] = [];
+          }
+          groupedSubscriptions[groupName].push({ subscription, price });
+        }
+        
+        for (const [groupName, subs] of Object.entries(groupedSubscriptions)) {
+          console.log(`\n📁 Subscription Group: ${groupName}`);
+          
+          for (const { subscription, price } of subs) {
+            const formatted = formatSubscription(subscription, groupName, price);
+            console.log(`\n   🔄 ${formatted.name}`);
+            console.log(`      Product ID: ${formatted.productId}`);
+            console.log(`      Period: ${formatted.subscriptionPeriod}`);
+            console.log(`      State: ${formatted.state}`);
+            console.log(`      Price (US): ${formatted.price}`);
+          }
+        }
+      }
+      
+      console.log('\n' + '='.repeat(80));
     } catch (error) {
       console.error('Error:', error.message);
       
