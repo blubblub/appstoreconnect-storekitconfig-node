@@ -1,0 +1,32 @@
+{
+  "name": "appstoreconnect-storekitconfig-node",
+  "version": "1.0.0",
+  "description": "Node.js CLI tool for interacting with App Store Connect API to list apps and in-app purchases",
+  "main": "appstore.js",
+  "type": "module",
+  "bin": {
+    "appstore": "./appstore.js"
+  },
+  "scripts": {
+    "start": "node appstore.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "app-store",
+    "app-store-connect",
+    "ios",
+    "cli",
+    "in-app-purchase"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "dependencies": {
+    "commander": "^14.0.0",
+    "dotenv": "^17.2.2",
+    "jsonwebtoken": "^9.0.2",
+    "node-fetch": "^3.3.2"
+  }
+}
