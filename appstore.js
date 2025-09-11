@@ -6,6 +6,7 @@ import { generateToken } from './lib/auth.js';
 import { AppStoreConnectClient } from './lib/api-client.js';
 import fs from 'fs/promises';
 import path from 'path';
+import os from 'os';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -17,9 +18,18 @@ program
   .description('CLI to interact with App Store Connect API')
   .version('1.0.0');
 
+// Helper function to expand tilde in paths
+function expandTilde(filepath) {
+  if (!filepath) return filepath;
+  if (filepath.startsWith('~/')) {
+    return path.join(os.homedir(), filepath.slice(2));
+  }
+  return filepath;
+}
+
 // Helper function to get credentials from either CLI args or environment variables
 function getCredentials(options) {
-  const apiKeyPath = options.apiKey || process.env.APPSTORE_API_KEY_PATH;
+  let apiKeyPath = options.apiKey || process.env.APPSTORE_API_KEY_PATH;
   const issuerId = options.issuerId || process.env.APPSTORE_ISSUER_ID;
   const keyId = options.keyId || process.env.APPSTORE_KEY_ID;
 
@@ -29,6 +39,9 @@ function getCredentials(options) {
   if (!issuerId) {
     throw new Error('Issuer ID is required. Provide via --issuer-id or APPSTORE_ISSUER_ID environment variable');
   }
+
+  // Expand tilde in path
+  apiKeyPath = expandTilde(apiKeyPath);
 
   return { privateKeyPath: apiKeyPath, issuerId, keyId };
 }
