@@ -14,8 +14,17 @@ on:
     - cron: "0 6 * * 1"   # Mondays 06:00 UTC, so an untouched repo still gets scanned
   workflow_dispatch:
 
+# Ceiling for the GITHUB_TOKEN passed into the reusable scan. A called
+# workflow can narrow this and cannot raise it. The scan only checks out
+# the repo, so contents: read is enough. Declared on the job as well,
+# because that is the permission set the caller actually hands over.
+permissions:
+  contents: read
+
 jobs:
   scan:
+    permissions:
+      contents: read
     uses: blubblub/security-scan/.github/workflows/scan.yml@ci-v1
     with:
       url: ""
